@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A quick foosball game with Pong-style rallies.">
+  <title>Foosball Rally</title>
+  <style>
+    :root { color-scheme: dark; --ink:#f8f4e9; --muted:#b8c6bb; --lime:#d7f36a; --coral:#ff8066; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; padding:28px 18px 38px; color:var(--ink); background:radial-gradient(ellipse at 50% 0%,#234c42 0,#122b29 47%,#101b20 100%); font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .wrap { width:min(100%,980px); margin:auto; }
+    header { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin:0 0 20px; }
+    .eyebrow { margin:0 0 7px; color:var(--lime); font-size:.72rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+    h1 { margin:0; font-size:clamp(2rem,6vw,3.6rem); line-height:1; letter-spacing:-.06em; }
+    .tagline { max-width:440px; margin:12px 0 0; color:var(--muted); }
+    .back-links { display:flex; gap:9px; flex-wrap:wrap; justify-content:flex-end; }
+    .back { display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border:1px solid #ffffff45; border-radius:999px; color:var(--ink); background:#ffffff12; font-size:.88rem; white-space:nowrap; text-decoration:none; transition:transform 160ms ease,background-color 160ms ease; }
+    .back:hover { transform:translateY(-1px); background:#ffffff25; }
+    .back.primary { border-color:var(--lime); color:#15231e; background:var(--lime); font-weight:750; }
+    .scoreboard { display:flex; justify-content:center; align-items:center; gap:clamp(22px,8vw,74px); padding:14px; margin-bottom:12px; border:1px solid #ffffff24; border-radius:14px 14px 0 0; background:#091a1ab3; }
+    .mode-select { display:flex; justify-content:center; gap:8px; margin:0 0 12px; }
+    .mode-select button { min-height:38px; padding:0 15px; border-radius:999px; color:var(--muted); }
+    .mode-select button[aria-pressed="true"] { border-color:var(--lime); color:#14231d; background:var(--lime); }
+    .team { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:.76rem; font-weight:800; letter-spacing:.12em; }
+    .team b { color:var(--ink); font-size:2rem; letter-spacing:0; }
+    .team.home b { color:var(--lime); }.team.away b { color:var(--coral); }
+    .versus { color:#71847a; font-size:.72rem; letter-spacing:.18em; }
+    .versus.game-point { color:#f1bf83; font-weight:900; animation:game-point-pulse .75s ease-in-out infinite alternate; }
+    @keyframes game-point-pulse { to { color:#fff; text-shadow:0 0 12px #f1bf83; } }
+    .table-wrap { overflow:hidden; border:1px solid #ffffff2d; border-radius:8px 8px 18px 18px; background:#163a31; box-shadow:0 22px 65px #07131088; }
+    .hitbox-note { margin:0 0 9px; color:#b8c6bb; font-size:.78rem; text-align:center; }
+    canvas { display:block; width:100%; aspect-ratio:900 / 510; touch-action:none; }
+    .below { display:grid; grid-template-columns:1fr auto; align-items:center; gap:20px; padding:18px 4px 0; }
+    .controls { margin:0; color:var(--muted); font-size:.9rem; line-height:1.7; }
+    kbd { display:inline-block; min-width:26px; padding:1px 6px; margin:0 2px; border:1px solid #ffffff40; border-radius:5px; color:var(--ink); background:#ffffff13; font:inherit; font-size:.78rem; text-align:center; }
+    .actions { display:flex; gap:8px; }
+    button { min-height:42px; padding:0 15px; border:1px solid #ffffff40; border-radius:8px; color:var(--ink); background:#ffffff12; font:inherit; font-weight:700; cursor:pointer; }
+    button:hover { background:#ffffff25; } button.primary { border-color:var(--lime); color:#14231d; background:var(--lime); }
+    .mobile-controls { display:none; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+    .mobile-controls button { min-height:54px; touch-action:none; }
+    .mobile-controls .up { color:#15231e; background:var(--lime); }.mobile-controls .down { color:white; background:#bc5849; }
+    .note { margin:18px 0 0; color:#87978d; font-size:.78rem; text-align:center; }
+    body[data-mode="two"] .mobile-controls { display:none !important; }
+    @media(max-width:620px) { body { padding:22px 12px 28px; } header { flex-direction:column; } .back-links { order:-1; justify-content:flex-start; } .below { grid-template-columns:1fr; } .actions { justify-content:flex-end; } .mobile-controls { display:grid; } .team { flex-direction:column; gap:0; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div><p class="eyebrow">One table · first to 5</p><h1>Foosball Rally</h1><p class="tagline">Pong pace, table soccer energy. Move your rods, find the angle, and send the ball past the keeper.</p></div>
+      <nav class="back-links" aria-label="Switch pages"><a class="back primary" href="scratch.html">Movie page</a><a class="back" href="index.html">Resume</a></nav>
+    </header>
+    <section aria-label="Foosball game">
+      <div class="mode-select" role="group" aria-label="Choose game mode"><button type="button" data-mode-button="one" aria-pressed="true">1 Player</button><button type="button" data-mode-button="two" aria-pressed="false">2 Players</button></div>
+      <div class="scoreboard" aria-live="polite"><div class="team home"><span>YOU</span><b id="home-score">0</b></div><span class="versus" id="rally-status">RALLY</span><div class="team away"><span>COMPUTER</span><b id="away-score">0</b></div></div>
+      <p class="hitbox-note">Outlined player boxes are active hit areas. Cross a bright goal line to score.</p>
+      <div class="table-wrap"><canvas id="game" width="900" height="510" aria-label="Foosball Pong game. Move your two rods up and down to defend and score."></canvas></div>
+      <div class="below">
+        <p class="controls" id="control-help"><strong>Move rods:</strong> <kbd>W</kbd>/<kbd>S</kbd> defend · <kbd>↑</kbd>/<kbd>↓</kbd> attack<br><strong>Serve / pause:</strong> <kbd>Space</kbd> · First to 5 wins</p>
+        <div class="actions"><button id="pause">Pause</button><button class="primary" id="new-game">New game</button></div>
+      </div>
+      <div class="mobile-controls" aria-label="Touch controls"><button class="up" data-move="up">▲ &nbsp; Move rods up</button><button class="down" data-move="down">▼ &nbsp; Move rods down</button></div>
+      <p class="note" id="mode-note">The computer plays the orange side. Tap the table to serve on touch screens.</p>
+    </section>
+  </main>
+<script>
+(() => {
+  const canvas = document.querySelector('#game'), ctx = canvas.getContext('2d');
+  const W = 900, H = 510, mid = H / 2, goalTop = 198, goalBottom = 312, goalLine = 34, targetScore = 5;
+  const hitHalfWidth = 23, hitHalfHeight = 31;
+  const home = { x:[155,285], ys:[mid,mid], color:'#d7f36a', players:[3,2], move:[0,0] };
+  const away = { x:[615,745], ys:[mid,mid], color:'#ff8066', players:[2,3], move:[0,0] };
+  const keys = new Set();
+  let ball, scoreH=0, scoreA=0, running=true, waiting=true, winner='', last=0, touchDirection=0, mode='one';
+  const hs=document.querySelector('#home-score'), as=document.querySelector('#away-score');
+  const help=document.querySelector('#control-help'), note=document.querySelector('#mode-note');
+  function resetBall(direction=Math.random()<.5?-1:1) { ball={x:W/2,y:mid,vx:direction*5,vy:Math.random()*4-2}; waiting=true; }
+  function fresh() { scoreH=scoreA=0; winner=''; running=true; resetBall(); updateUI(); }
+  function isGamePoint() { return scoreH===4 || scoreA===4; }
+  function updateUI() {
+    hs.textContent=scoreH; as.textContent=scoreA;
+    document.querySelector('.team.home span').textContent=mode==='two'?'PLAYER 1':'YOU';
+    document.querySelector('.team.away span').textContent=mode==='two'?'PLAYER 2':'COMPUTER';
+    help.innerHTML=mode==='two'
+      ? '<strong>Player 1:</strong> <kbd>W</kbd>/<kbd>S</kbd> defend · <kbd>A</kbd>/<kbd>D</kbd> attack<br><strong>Player 2:</strong> <kbd>↑</kbd>/<kbd>↓</kbd> defend · <kbd>I</kbd>/<kbd>K</kbd> attack · <strong>Serve:</strong> <kbd>Space</kbd>'
+      : '<strong>Move rods:</strong> <kbd>W</kbd>/<kbd>S</kbd> defend · <kbd>↑</kbd>/<kbd>↓</kbd> attack<br><strong>Serve / pause:</strong> <kbd>Space</kbd> · First to 5 wins';
+    note.textContent=mode==='two'?'Both players use the keyboard. Player 1 controls lime; Player 2 controls coral. First to 5 wins.':'The computer plays the orange side. Tap the table to serve on touch screens.';
+    document.body.dataset.mode=mode;
+    document.querySelectorAll('[data-mode-button]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.modeButton===mode)));
+    const status=document.querySelector('#rally-status');
+    status.textContent=isGamePoint()?'GAME POINT':'RALLY';
+    status.classList.toggle('game-point',isGamePoint());
+    document.querySelector('#pause').textContent=running?'Pause':'Resume';
+  }
+  function serve() { if(winner){fresh();return;} waiting=false; }
+  function collision(rod,row) {
+    const x=rod.x[row], centerY=rod.ys[row], radius=isGamePoint()?5:10;
+    for(let i=0;i<rod.players[row];i++) {
+      const y=centerY+(i-(rod.players[row]-1)/2)*76, dx=ball.x-x, dy=ball.y-y;
+      const nearestX=Math.max(x-hitHalfWidth,Math.min(x+hitHalfWidth,ball.x));
+      const nearestY=Math.max(y-hitHalfHeight,Math.min(y+hitHalfHeight,ball.y));
+      const edgeX=ball.x-nearestX, edgeY=ball.y-nearestY;
+      if(edgeX*edgeX+edgeY*edgeY<=radius*radius && dx*ball.vx<0) {
+        ball.x=x+Math.sign(dx||1)*(hitHalfWidth+radius+1);
+        ball.vx=Math.sign(dx||1)*Math.min(10,Math.max(5.2,Math.abs(ball.vx)+.45));
+        ball.vy=Math.max(-8.5,Math.min(8.5,ball.vy+(dy/hitHalfHeight)*3.3+(rod.move[row]||0)*1.5));
+        break;
+      }
+    }
+  }
+  function tick(dt) {
+    if(!running||waiting||winner)return;
+    const homeD0=(keys.has('w')?-1:0)+(keys.has('s')?1:0)+touchDirection;
+    const homeD1=mode==='two'?(keys.has('a')?-1:0)+(keys.has('d')?1:0)+touchDirection:(keys.has('arrowup')?-1:0)+(keys.has('arrowdown')?1:0)+touchDirection;
+    const speed=310*dt;
+    home.ys[0]=Math.max(62,Math.min(H-62,home.ys[0]+homeD0*speed)); home.ys[1]=Math.max(62,Math.min(H-62,home.ys[1]+homeD1*speed)); home.move=[homeD0,homeD1];
+    if(mode==='two') {
+      const awayD0=(keys.has('arrowup')?-1:0)+(keys.has('arrowdown')?1:0);
+      const awayD1=(keys.has('i')?-1:0)+(keys.has('k')?1:0);
+      away.ys[0]=Math.max(62,Math.min(H-62,away.ys[0]+awayD0*speed)); away.ys[1]=Math.max(62,Math.min(H-62,away.ys[1]+awayD1*speed)); away.move=[awayD0,awayD1];
+    } else {
+      away.ys.forEach((y,i)=>{const delta=ball.y+(i?22:-22)-y, step=Math.sign(delta)*Math.min(Math.abs(delta),235*dt);away.ys[i]=Math.max(62,Math.min(H-62,y+step));away.move[i]=Math.sign(delta);});
+    }
+    const gamePointSpeed=isGamePoint()?2.1:1;
+    ball.x+=ball.vx*gamePointSpeed; ball.y+=ball.vy*gamePointSpeed;
+    if(ball.y<19||ball.y>H-19){ball.y=Math.max(19,Math.min(H-19,ball.y));ball.vy*=-1;}
+    home.x.forEach((_,i)=>collision(home,i)); away.x.forEach((_,i)=>collision(away,i));
+    if(ball.x<=goalLine||ball.x>=W-goalLine) {
+      const leftGoal=ball.x<=goalLine;
+      if(ball.y>goalTop&&ball.y<goalBottom) {
+        if(leftGoal)scoreA++;else scoreH++;
+        if(scoreH>=targetScore||scoreA>=targetScore)winner=scoreH>scoreA?'You win! Press Space to play again.':'Computer wins! Press Space to play again.';
+        resetBall(scoreH>scoreA?-1:1);updateUI();
+      } else {ball.vx=leftGoal?Math.abs(ball.vx):-Math.abs(ball.vx);ball.x=leftGoal?goalLine:W-goalLine;}
+    }
+  }
+  function drawRod(x,y,color,count) {
+    ctx.strokeStyle='#c4c9a7';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,25);ctx.lineTo(x,H-25);ctx.stroke();ctx.fillStyle=color;
+    for(let i=0;i<count;i++){
+      const yy=y+(i-(count-1)/2)*76;
+      ctx.fillStyle=color+'30';ctx.fillRect(x-hitHalfWidth,yy-hitHalfHeight,hitHalfWidth*2,hitHalfHeight*2);
+      ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(x-hitHalfWidth,yy-hitHalfHeight,hitHalfWidth*2,hitHalfHeight*2);
+      ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x-19,yy-27,38,54,11);ctx.fill();
+      ctx.fillStyle='#132820';ctx.beginPath();ctx.arc(x,yy-5,4,0,Math.PI*2);ctx.fill();
+    }
+  }
+  function render() {
+    ctx.clearRect(0,0,W,H);ctx.fillStyle='#1d5943';ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(8,32,26,.16)';for(let i=0;i<10;i++)ctx.fillRect(i*90,0,45,H);
+    ctx.strokeStyle='#e7edcf99';ctx.lineWidth=3;ctx.strokeRect(14,14,W-28,H-28);ctx.beginPath();ctx.moveTo(W/2,14);ctx.lineTo(W/2,H-14);ctx.stroke();ctx.beginPath();ctx.arc(W/2,mid,65,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#f1bf83';ctx.fillRect(0,goalTop,goalLine,goalBottom-goalTop);ctx.fillRect(W-goalLine,goalTop,goalLine,goalBottom-goalTop);
+    ctx.fillStyle='#9f3e45';ctx.fillRect(0,goalTop+5,goalLine-5,goalBottom-goalTop-10);ctx.fillRect(W-goalLine+5,goalTop+5,goalLine-5,goalBottom-goalTop-10);
+    ctx.strokeStyle='#fff0c7';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(goalLine,goalTop);ctx.lineTo(goalLine,goalBottom);ctx.moveTo(W-goalLine,goalTop);ctx.lineTo(W-goalLine,goalBottom);ctx.stroke();
+    ctx.strokeStyle='#f5c98688';ctx.lineWidth=1;for(let y=goalTop+18;y<goalBottom;y+=18){ctx.beginPath();ctx.moveTo(5,y);ctx.lineTo(goalLine-5,y);ctx.moveTo(W-goalLine+5,y);ctx.lineTo(W-5,y);ctx.stroke();}
+    drawRod(home.x[0],home.ys[0],home.color,home.players[0]);drawRod(home.x[1],home.ys[1],home.color,home.players[1]);drawRod(away.x[0],away.ys[0],away.color,away.players[0]);drawRod(away.x[1],away.ys[1],away.color,away.players[1]);
+    const ballRadius=isGamePoint()?5:10;
+    const flashing=isGamePoint()&&Math.floor(performance.now()/140)%2===0;
+    ctx.shadowColor=flashing?'#ff2438':'#fef7d0';ctx.shadowBlur=isGamePoint()?22:15;ctx.fillStyle=flashing?'#ff2438':'#fff3c5';ctx.beginPath();ctx.arc(ball.x,ball.y,ballRadius,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    if(waiting||!running||winner){ctx.fillStyle='#071b17b8';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#f8f4e9';ctx.font='700 34px system-ui';ctx.fillText(winner||(!running?'Paused':'Ready for the rally?'),W/2,mid-5);ctx.fillStyle='#d7f36a';ctx.font='600 17px system-ui';ctx.fillText(winner?'Press Space or New game':(!running?'Press Space or Resume':'Press Space or tap the table to serve'),W/2,mid+34);}
+  }
+  function frame(t){const dt=Math.min(.035,(t-last)/1000||0);last=t;tick(dt);render();requestAnimationFrame(frame);}
+  window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown',' '].includes(k))e.preventDefault();keys.add(k);if(k===' '&&!e.repeat){if(winner)fresh();else if(!running){running=true;updateUI();}else serve();}});
+  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  document.querySelector('#pause').addEventListener('click',()=>{if(winner)return;running=!running;updateUI();});
+  document.querySelector('#new-game').addEventListener('click',fresh);
+  document.querySelectorAll('[data-mode-button]').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.modeButton;fresh();}));
+  canvas.addEventListener('pointerdown',()=>{if(winner)fresh();else serve();});
+  document.querySelectorAll('[data-move]').forEach(btn=>{const d=btn.dataset.move==='up'?-1:1;btn.addEventListener('pointerdown',e=>{e.preventDefault();touchDirection=d;btn.setPointerCapture(e.pointerId);});['pointerup','pointercancel','lostpointercapture'].forEach(evt=>btn.addEventListener(evt,()=>{touchDirection=0;}));});
+  resetBall();updateUI();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
